@@ -13,6 +13,7 @@ namespace P3DRealWeather
         readonly Button btnUpdate;
         readonly Label lblState;
         readonly TextBox txtStatus, txtLog;
+        Label lblAutoSave;
         readonly Timer timer;
         int logVersion = -1;
         string lastStatus = "";
@@ -42,13 +43,15 @@ namespace P3DRealWeather
             var tStatus = new TabPage("Status");
             var tLog = new TabPage("Log");
             var tSet = new TabPage("Settings");
-            tabs.TabPages.AddRange(new[] { tStatus, tLog, tSet });
+            var tSave = new TabPage("AutoSave");
+            tabs.TabPages.AddRange(new[] { tStatus, tLog, tSet, tSave });
 
             txtStatus = MakeText();
             tStatus.Controls.Add(txtStatus);
             txtLog = MakeText();
             tLog.Controls.Add(txtLog);
             BuildSettings(tSet);
+            BuildAutoSave(tSave);
 
             Controls.Add(tabs);
             Controls.Add(top);
@@ -116,11 +119,46 @@ namespace P3DRealWeather
             page.Controls.Add(p);
         }
 
+        void BuildAutoSave(TabPage page)
+        {
+            var s = engine.Settings;
+            var p = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, AutoScroll = true, Padding = new Padding(10) };
+            p.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 430));
+            p.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 120));
+            var on = new CheckBox { Text = "Save the flight automatically", Checked = s.AutoSaveEnabled, AutoSize = true, Margin = new Padding(3, 8, 3, 3) };
+            on.CheckedChanged += (o, e) => { s.AutoSaveEnabled = on.Checked; s.Save(); Log.Info(on.Checked ? "Autosave ENABLED" : "Autosave DISABLED"); };
+            p.Controls.Add(on); p.SetColumnSpan(on, 2);
+            Action<string, int, int, int, Action<int>> num = (label, val, min, max, apply) =>
+            {
+                var n = new NumericUpDown { Minimum = min, Maximum = max, Value = Math.Max(min, Math.Min(max, val)), Width = 90 };
+                n.ValueChanged += (o, e) => { apply((int)n.Value); s.Save(); };
+                p.Controls.Add(new Label { Text = label, AutoSize = true, Anchor = AnchorStyles.Left, Margin = new Padding(3, 8, 3, 3) });
+                p.Controls.Add(n);
+            };
+            num("Save every, minutes of flying", s.AutoSaveIntervalMin, 1, 240, v => s.AutoSaveIntervalMin = v);
+            num("Keep this many autosaves (older ones are deleted)", s.AutoSaveFiles, 1, 100, v => s.AutoSaveFiles = v);
+            var ground = new CheckBox { Text = "Also save while on the ground", Checked = s.AutoSaveOnGround, AutoSize = true, Margin = new Padding(3, 8, 3, 3) };
+            ground.CheckedChanged += (o, e) => { s.AutoSaveOnGround = ground.Checked; s.Save(); };
+            p.Controls.Add(ground); p.SetColumnSpan(ground, 2);
+            lblAutoSave = new Label { AutoSize = true, Font = new Font("Consolas", 9.5f), Margin = new Padding(3, 16, 3, 3) };
+            p.Controls.Add(lblAutoSave); p.SetColumnSpan(lblAutoSave, 2);
+            var note = new Label
+            {
+                AutoSize = true, MaximumSize = new Size(560, 0), Margin = new Padding(3, 16, 3, 3), ForeColor = Color.DimGray,
+                Text = "Flights are saved as \"" + AutoSave.Prefix + "<date> <time>\" in the simulator's flights folder and can be loaded " +
+                       "like any saved flight. Only time actually flying counts: pause, menus and (unless enabled) ground time do not. " +
+                       "After loading a flight or moving the aircraft the full interval starts again. Only files named \"" + AutoSave.Prefix + "...\" are ever deleted."
+            };
+            p.Controls.Add(note); p.SetColumnSpan(note, 2);
+            page.Controls.Add(p);
+        }
+
         void RefreshUi()
         {
             try
             {
                 var st = engine.Status;
+                if (lblAutoSave.Text != engine.AutoSave.Status) lblAutoSave.Text = engine.AutoSave.Status;
                 lblState.Text = !st.Enabled ? "Disabled - weather is not touched" : st.State;
                 lblState.ForeColor = st.State == "Live" && st.Enabled ? Color.FromArgb(30, 120, 40) : Color.FromArgb(160, 90, 0);
                 string text = BuildStatus(st);

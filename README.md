@@ -65,6 +65,16 @@ Every weather update sent to P3D v4 may redraw the clouds; this is a simulator l
 | **Update now** | Immediately download and apply the complete current weather package. |
 | **Status** tab | Show current simulator weather, real weather, the injected METAR, and a table of sent/actual winds by flight level. |
 | **Log** tab | Show the application log. |
+| **AutoSave** tab | Configure flight autosave (see below). |
+
+## Flight autosave
+
+A separate feature, independent of the **REAL WEATHER ON/OFF** switch and disabled by default, similar to FSUIPC's AutoSave.
+
+- The flight is saved every N minutes (10 by default) as `P3DRW AutoSave <date> <time>` in the simulator's flights folder (`Documents\Prepar3D v4 Files`) and can be loaded like any saved flight.
+- Only time actually flying counts: pause, the menus, and ground time (unless **Also save while on the ground** is enabled) do not. After a flight is loaded or the aircraft is moved, the full interval starts again.
+- Only the newest N autosaves (10 by default) are kept. Older ones are deleted together with their companion files; files with any other name are never touched.
+- Every save briefly pauses the simulator, especially with complex aircraft that save their own panel state, so very short intervals are not recommended.
 
 ## Building from source
 

@@ -21,7 +21,7 @@ namespace P3DRealWeather
     {
         enum DEF { Ac }
         enum REQ { Ac, Ping }
-        enum EVT { SimStart, FlightLoaded, PositionChanged, WeatherMode, Crashed }
+        enum EVT { SimStart, FlightLoaded, PositionChanged, WeatherMode, Crashed, Pause, Sim, FlightSaved }
 
         [StructLayout(LayoutKind.Sequential, Pack = 1)]
         struct AcData { public double lat, lon, alt, gnd, agl, onGround, wdir, wkt, temp, slp, inCloud; }
@@ -33,6 +33,8 @@ namespace P3DRealWeather
         DateTime lastAlive, lastPing;
 
         public volatile bool Connected;
+        /// <summary>Simulation paused / a flight is running (not in the menus).</summary>
+        public volatile bool Paused, SimRunning;
         public string SimName = "";
         public AircraftState Aircraft { get { return ac; } }
         public DateTime LastInjectUtc { get; private set; }
@@ -65,6 +67,12 @@ namespace P3DRealWeather
                 sc.WeatherSetObservation(0, metar);
                 LastInjectUtc = DateTime.UtcNow;
             });
+        }
+
+        /// <summary>Queue a flight save; P3D answers with the "flightsaved:path" event.</summary>
+        public void SaveFlight(string name, string title, string description)
+        {
+            outq.Enqueue(sc => sc.FlightSave(name, title, description, 0));
         }
 
         void Raise(string e)
@@ -120,6 +128,7 @@ namespace P3DRealWeather
                 {
                     bool was = Connected;
                     Connected = false;
+                    Paused = SimRunning = false;
                     ac = null;
                     Action<SimConnect> dummy;
                     while (outq.TryDequeue(out dummy)) { }
@@ -173,12 +182,15 @@ namespace P3DRealWeather
                     case EVT.SimStart: Raise("simstart"); break;
                     case EVT.PositionChanged: Raise("positionchanged"); break;
                     case EVT.Crashed: Raise("positionchanged"); break;
+                    case EVT.Pause: Paused = d.dwData != 0; break;
+                    case EVT.Sim: SimRunning = d.dwData != 0; break;
                 }
             };
             sc.OnRecvEventFilename += (s, d) =>
             {
                 lastAlive = DateTime.UtcNow;
                 if ((EVT)d.uEventID == EVT.FlightLoaded) { Log.Info("Flight loaded: " + d.szFileName); Raise("flightloaded"); }
+                else if ((EVT)d.uEventID == EVT.FlightSaved) Raise("flightsaved:" + d.szFileName);
             };
             sc.OnRecvEventWeatherMode += (s, d) => { lastAlive = DateTime.UtcNow; Raise("weathermode:" + d.dwData); };
 
@@ -198,6 +210,9 @@ namespace P3DRealWeather
             sc.SubscribeToSystemEvent(EVT.PositionChanged, "PositionChanged");
             sc.SubscribeToSystemEvent(EVT.WeatherMode, "WeatherModeChanged");
             sc.SubscribeToSystemEvent(EVT.Crashed, "CrashReset");
+            sc.SubscribeToSystemEvent(EVT.Pause, "Pause");   // both also report the current state right away
+            sc.SubscribeToSystemEvent(EVT.Sim, "Sim");
+            sc.SubscribeToSystemEvent(EVT.FlightSaved, "FlightSaved");
         }
     }
 }

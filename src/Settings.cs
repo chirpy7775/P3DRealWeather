@@ -26,6 +26,11 @@ namespace P3DRealWeather
         public bool Icing = false;
         /// <summary>Use the airport METAR for clouds/visibility when this close to a reporting station.</summary>
         public double MetarCloudRadiusNm = 30;
+        /// <summary>Flight autosave (separate from the weather switch).</summary>
+        public bool AutoSaveEnabled = false;
+        public int AutoSaveIntervalMin = 10;
+        public int AutoSaveFiles = 10;
+        public bool AutoSaveOnGround = false;
 
         static string FilePath { get { return Path.Combine(Paths.DataDir, "P3DRealWeather.ini"); } }
 
@@ -55,6 +60,10 @@ namespace P3DRealWeather
                 s.CloudTurbulence = B(d, "CloudTurbulence", s.CloudTurbulence);
                 s.Icing = B(d, "Icing", s.Icing);
                 s.MetarCloudRadiusNm = N(d, "MetarCloudRadiusNm", s.MetarCloudRadiusNm, 5, 100);
+                s.AutoSaveEnabled = B(d, "AutoSaveEnabled", s.AutoSaveEnabled);
+                s.AutoSaveIntervalMin = (int)N(d, "AutoSaveIntervalMin", s.AutoSaveIntervalMin, 1, 240);
+                s.AutoSaveFiles = (int)N(d, "AutoSaveFiles", s.AutoSaveFiles, 1, 100);
+                s.AutoSaveOnGround = B(d, "AutoSaveOnGround", s.AutoSaveOnGround);
             }
             catch (Exception e) { Log.Warn("Settings load failed, using defaults: " + e.Message); }
             return s;
@@ -81,6 +90,11 @@ namespace P3DRealWeather
                 sb.AppendLine("CloudTurbulence=" + (CloudTurbulence ? "1" : "0"));
                 sb.AppendLine("Icing=" + (Icing ? "1" : "0"));
                 sb.AppendLine("MetarCloudRadiusNm=" + Inv.F("{0}", MetarCloudRadiusNm));
+                sb.AppendLine("; flight autosave: every N minutes of flying, keep the newest N files (P3DRW AutoSave *)");
+                sb.AppendLine("AutoSaveEnabled=" + (AutoSaveEnabled ? "1" : "0"));
+                sb.AppendLine("AutoSaveIntervalMin=" + AutoSaveIntervalMin);
+                sb.AppendLine("AutoSaveFiles=" + AutoSaveFiles);
+                sb.AppendLine("AutoSaveOnGround=" + (AutoSaveOnGround ? "1" : "0"));
                 File.WriteAllText(FilePath, sb.ToString());
             }
             catch (Exception e) { Log.Warn("Settings save failed: " + e.Message); }

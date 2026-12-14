@@ -34,6 +34,7 @@ namespace P3DRealWeather
         volatile EngineStatus status = new EngineStatus();
         public EngineStatus Status { get { return status; } }
         public Settings Settings { get { return set; } }
+        public readonly AutoSave AutoSave;
 
         // force requests come from other threads
         readonly object forceSync = new object();
@@ -64,7 +65,7 @@ namespace P3DRealWeather
         DateTime nextMetarUtc = DateTime.MinValue, nextModelUtc = DateTime.MinValue;
         int metarFails, modelFails;
 
-        public Engine(Settings s) { set = s; }
+        public Engine(Settings s) { set = s; AutoSave = new AutoSave(s, sim); }
 
         double Now { get { return clock.Elapsed.TotalSeconds; } }
 
@@ -134,6 +135,8 @@ namespace P3DRealWeather
             {
                 try { Tick(); }
                 catch (Exception e) { Log.Error("Engine tick failed: " + e); }
+                try { AutoSave.Tick(); }
+                catch (Exception e) { Log.Error("Autosave tick failed: " + e); }
                 for (int i = 0; i < 20 && !stop; i++) Thread.Sleep(100);
             }
         }

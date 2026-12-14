@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
+using System.IO.Compression;
 using System.Linq;
 using System.Text;
 using System.Web.Script.Serialization;
@@ -291,6 +293,7 @@ namespace P3DRealWeather
                 LastSuccessUtc = now;
                 LastError = null;
                 Log.Info(Inv.F("Model: fetched {0} grid nodes ({1}, {2} KB)", meta.Count, model, body.Length / 1024));
+                SaveDiskCache();
                 return true;
             }
             catch (Exception e)
@@ -301,6 +304,67 @@ namespace P3DRealWeather
                 if (code == 400 || code >= 500) modelChoice = 1 - modelChoice;   // try the other model next time
                 return false;
             }
+        }
+
+        // ---------------- disk cache (start without internet) ----------------
+        const string CacheMagic = "P3DRW-GFS-1";
+        static string CacheFile { get { return Path.Combine(Paths.CacheDir, "gfs.cache.bin.gz"); } }
+
+        /// <summary>Loads the nodes saved by an earlier run whose forecast still reaches the present.</summary>
+        public void LoadDiskCache()
+        {
+            try
+            {
+                if (!File.Exists(CacheFile)) return;
+                long now = (long)(DateTime.UtcNow - new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalSeconds;
+                var list = new List<ModelNode>();
+                using (var br = new BinaryReader(new GZipStream(File.OpenRead(CacheFile), CompressionMode.Decompress)))
+                {
+                    if (br.ReadString() != CacheMagic || br.ReadInt32() != NVar) return;   // other format: ignore
+                    int n = br.ReadInt32();
+                    for (int i = 0; i < n; i++)
+                    {
+                        var nd = new ModelNode { Row = br.ReadInt32(), Col = br.ReadInt32(), Lat = br.ReadDouble(), Lon = br.ReadDouble(), FetchedUtc = new DateTime(br.ReadInt64(), DateTimeKind.Utc) };
+                        int h = br.ReadInt32();
+                        if (h < 2 || h > 1000) throw new InvalidDataException("bad node");
+                        nd.Times = new long[h];
+                        for (int k = 0; k < h; k++) nd.Times[k] = br.ReadInt64();
+                        nd.Data = new float[NVar][];
+                        for (int v = 0; v < NVar; v++) { nd.Data[v] = new float[h]; for (int k = 0; k < h; k++) nd.Data[v][k] = br.ReadSingle(); }
+                        if (nd.LastTime > now) list.Add(nd);   // skip nodes whose forecast has run out
+                    }
+                }
+                if (list.Count == 0) return;
+                lock (sync) foreach (var nd in list) if (!nodes.ContainsKey(Key(nd.Row, nd.Col))) nodes[Key(nd.Row, nd.Col)] = nd;
+                LastSuccessUtc = list.Max(x => x.FetchedUtc);
+                Log.Info(Inv.F("Model: loaded {0} grid nodes from disk cache ({1:F0} min old)", list.Count, (DateTime.UtcNow - LastSuccessUtc).TotalMinutes));
+            }
+            catch (Exception e) { Log.Warn("Model disk cache unreadable: " + e.Message); }
+        }
+
+        /// <summary>Writes all nodes in memory (nodes are never modified once fetched).</summary>
+        void SaveDiskCache()
+        {
+            try
+            {
+                List<ModelNode> all;
+                lock (sync) all = nodes.Values.ToList();
+                string tmp = CacheFile + ".tmp";
+                using (var bw = new BinaryWriter(new GZipStream(File.Create(tmp), CompressionMode.Compress)))
+                {
+                    bw.Write(CacheMagic); bw.Write(NVar); bw.Write(all.Count);
+                    foreach (var nd in all)
+                    {
+                        bw.Write(nd.Row); bw.Write(nd.Col); bw.Write(nd.Lat); bw.Write(nd.Lon); bw.Write(nd.FetchedUtc.Ticks);
+                        bw.Write(nd.Times.Length);
+                        foreach (var t in nd.Times) bw.Write(t);
+                        foreach (var a in nd.Data) foreach (var x in a) bw.Write(x);
+                    }
+                }
+                if (File.Exists(CacheFile)) File.Delete(CacheFile);
+                File.Move(tmp, CacheFile);
+            }
+            catch (Exception e) { Log.Warn("Model disk cache not saved: " + e.Message); }
         }
 
         static void ToUV(float[][] d, int iSpd, int iDir, int n)

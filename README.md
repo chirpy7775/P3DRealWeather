@@ -24,7 +24,7 @@ The application creates the following files next to the executable:
 | --- | --- |
 | `P3DRealWeather.ini` | Settings from the **Settings** tab |
 | `P3DRealWeather.log` | Status entries every 5 minutes, weather injections, and network/SimConnect errors; limited to 5 MB |
-| `P3DRealWeather_cache\` | The most recently downloaded METAR package, used when starting without a network connection |
+| `P3DRealWeather_cache\` | The most recently downloaded METAR package and GFS forecast, used when starting without a network connection |
 
 If the executable directory is not writable, these files are stored in `%LOCALAPPDATA%\P3DRealWeather` instead.
 
@@ -54,6 +54,7 @@ Every weather update sent to P3D v4 may redraw the clouds; this is a simulator l
 - After another flight is loaded, the aircraft is moved, or the simulator's weather mode is changed, real weather is reapplied immediately.
 - If the simulator's weather stops matching the injected weather (for example, because another weather application changed it), it is restored after 30 seconds.
 - Network failures are retried after a delay; the application continues using the latest available observations and forecasts.
+- When started without internet, the application uses the last downloaded data from disk: METARs up to 3 hours old and the GFS forecast for the area flown last time, for as long as that forecast lasts (up to 24 hours).
 
 **Do not run another weather engine at the same time** (ActiveSky, REX, P3DWX, etc.).
 

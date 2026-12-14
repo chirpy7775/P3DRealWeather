@@ -73,6 +73,7 @@ namespace P3DRealWeather
         {
             Log.Info("P3DRealWeather starting, data folder: " + Paths.DataDir);
             metar.LoadDiskCache();
+            grid.LoadDiskCache();
             sim.SimEvent += OnSimEvent;
             sim.Start();
             thread = new Thread(Loop) { IsBackground = true, Name = "Engine" };
@@ -471,6 +472,7 @@ namespace P3DRealWeather
             var m = new MetarStore();
             if (!m.Refresh()) m.LoadDiskCache();
             var g = new ModelGrid();
+            g.LoadDiskCache();
             var miss = g.MissingNodes(lat, lon, trackDeg, TimeSpan.FromHours(3), 30);
             g.Fetch(miss);
             var col = g.ColumnAt(lat, lon, DateTime.UtcNow);

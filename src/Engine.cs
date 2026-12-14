@@ -201,7 +201,7 @@ namespace P3DRealWeather
                 if ((DateTime.UtcNow - fSince).TotalSeconds < 4) return "Applying...";
                 if (!grid.HasCoverage(ac.Lat, ac.Lon) && (DateTime.UtcNow - fSince).TotalSeconds < 60)
                 {
-                    if (!modelBusy) nextModelUtc = DateTime.MinValue;
+                    if (!modelBusy && modelFails == 0) nextModelUtc = DateTime.MinValue;   // after a failure (e.g. HTTP 429) keep the retry delay
                     return "Downloading weather for this position...";
                 }
                 next = target.Clone();
@@ -360,7 +360,7 @@ namespace P3DRealWeather
             {
                 Log.Info(Inv.F("Aircraft moved {0:F0} nm / {1:F0} ft in {2:F0} s", dist, ac.AltFt - p.AltFt, dt));
                 RequestForce("aircraft moved", false);
-                if (!modelBusy) nextModelUtc = DateTime.MinValue;
+                if (!modelBusy && modelFails == 0) nextModelUtc = DateTime.MinValue;
                 trackHist.Clear();
                 track = null;
             }

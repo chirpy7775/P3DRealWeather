@@ -14,6 +14,7 @@ namespace P3DRealWeather
         readonly Label lblState;
         readonly TextBox txtStatus, txtLog;
         Label lblAutoSave;
+        Button btnSaveNow;
         readonly Timer timer;
         int logVersion = -1;
         string lastStatus = "";
@@ -140,6 +141,9 @@ namespace P3DRealWeather
             var ground = new CheckBox { Text = "Also save while on the ground", Checked = s.AutoSaveOnGround, AutoSize = true, Margin = new Padding(3, 8, 3, 3) };
             ground.CheckedChanged += (o, e) => { s.AutoSaveOnGround = ground.Checked; s.Save(); };
             p.Controls.Add(ground); p.SetColumnSpan(ground, 2);
+            btnSaveNow = new Button { Text = "Save flight now", AutoSize = true, Enabled = false, Margin = new Padding(3, 12, 3, 3) };
+            btnSaveNow.Click += (o, e) => engine.AutoSave.SaveNow();
+            p.Controls.Add(btnSaveNow); p.SetColumnSpan(btnSaveNow, 2);
             lblAutoSave = new Label { AutoSize = true, Font = new Font("Consolas", 9.5f), Margin = new Padding(3, 16, 3, 3) };
             p.Controls.Add(lblAutoSave); p.SetColumnSpan(lblAutoSave, 2);
             var note = new Label
@@ -147,7 +151,8 @@ namespace P3DRealWeather
                 AutoSize = true, MaximumSize = new Size(560, 0), Margin = new Padding(3, 16, 3, 3), ForeColor = Color.DimGray,
                 Text = "Flights are saved as \"" + AutoSave.Prefix + "<date> <time>\" in the simulator's flights folder and can be loaded " +
                        "like any saved flight. Only time actually flying counts: pause, menus and (unless enabled) ground time do not. " +
-                       "After loading a flight or moving the aircraft the full interval starts again. Only files named \"" + AutoSave.Prefix + "...\" are ever deleted."
+                       "After loading a flight or moving the aircraft the full interval starts again. Only files named \"" + AutoSave.Prefix + "...\" are ever deleted. " +
+                       "\"Save flight now\" saves as \"" + AutoSave.ManualPrefix + "<date> <time>\" (those files are kept) and starts the autosave interval again."
             };
             p.Controls.Add(note); p.SetColumnSpan(note, 2);
             page.Controls.Add(p);
@@ -159,6 +164,7 @@ namespace P3DRealWeather
             {
                 var st = engine.Status;
                 if (lblAutoSave.Text != engine.AutoSave.Status) lblAutoSave.Text = engine.AutoSave.Status;
+                btnSaveNow.Enabled = engine.AutoSave.CanSaveNow;
                 lblState.Text = !st.Enabled ? "Disabled - weather is not touched" : st.State;
                 lblState.ForeColor = st.State == "Live" && st.Enabled ? Color.FromArgb(30, 120, 40) : Color.FromArgb(160, 90, 0);
                 string text = BuildStatus(st);

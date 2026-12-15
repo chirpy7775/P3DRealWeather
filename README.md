@@ -76,6 +76,7 @@ A separate feature, independent of the **REAL WEATHER ON/OFF** switch and disabl
 - The flight is saved every N minutes (10 by default) as `P3DRW AutoSave <date> <time>` in the simulator's flights folder (`Documents\Prepar3D v4 Files`) and can be loaded like any saved flight.
 - Only time actually flying counts: pause, the menus, and ground time (unless **Also save while on the ground** is enabled) do not. After a flight is loaded or the aircraft is moved, the full interval starts again.
 - Only the newest N autosaves (10 by default) are kept. Older ones are deleted together with their companion files; files with any other name are never touched.
+- **Save flight now** saves the current flight immediately as `P3DRW Save <date> <time>`. These saves are not part of the autosave rotation and are never deleted; the autosave interval starts again after such a save. The button works whenever a flight is running, even with autosave turned off.
 - Every save briefly pauses the simulator, especially with complex aircraft that save their own panel state, so very short intervals are not recommended.
 
 ## Building from source
@@ -129,12 +130,3 @@ The optimized 64-bit Windows executable is written to `.\P3DRealWeather.exe` by 
 | `-SimConnect` | Path to `LockheedMartin.Prepar3D.SimConnect.dll` | `.\LockheedMartin.Prepar3D.SimConnect.dll` |
 | `-Target` | Executable type: `winexe` or `console` | `winexe` |
 | `-Out` | Output path | `.\P3DRealWeather.exe` |
-
-### Create a release archive
-
-```powershell
-Compress-Archive -Path ".\P3DRealWeather.exe", ".\README.md" `
-  -DestinationPath ".\P3DRealWeather-win-x64.zip" -Force
-```
-
-Do not include user-specific INI files, logs, or the weather cache in a release archive.

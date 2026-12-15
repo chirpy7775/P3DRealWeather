@@ -194,18 +194,19 @@ namespace P3DRealWeather
             w.SfcTd = Math.Min(w.SfcT, fT * (stw > 0 ? std / stw : 0) + (1 - fT) * mTd);
             w.Qnh = fQ * (sqw > 0 ? sq / sqw : 0) + (1 - fQ) * mQ;
 
-            // ---- winds & temperatures aloft from the model ----
-            if (col != null)
+            // ---- winds & temperatures aloft from the model (no model data here: long-term monthly means) ----
+            var up = col ?? Climate.ColumnAt(lat, lon, DateTime.UtcNow);
+            if (up != null)
             {
                 double floor = groundM + WxState.SfcDepthM + 150;
                 double lastAlt = -1e9;
                 for (int l = 0; l < ModelColumn.NL; l++)
                 {
-                    double gh = col.Gh[l];
-                    if (double.IsNaN(gh) || double.IsNaN(col.U[l]) || double.IsNaN(col.T[l])) continue;
+                    double gh = up.Gh[l];
+                    if (double.IsNaN(gh) || double.IsNaN(up.U[l]) || double.IsNaN(up.T[l])) continue;
                     if (gh < floor || gh < lastAlt + 300) continue;
-                    double td = double.IsNaN(col.Rh[l]) ? col.T[l] - 10 : Met.DewFromRh(col.T[l], col.Rh[l]);
-                    w.Aloft.Add(new WindLayer { AltM = Math.Round(gh), U = col.U[l], V = col.V[l], T = col.T[l], Td = Math.Min(td, col.T[l]) });
+                    double td = double.IsNaN(up.Rh[l]) ? up.T[l] - 10 : Met.DewFromRh(up.T[l], up.Rh[l]);
+                    w.Aloft.Add(new WindLayer { AltM = Math.Round(gh), U = up.U[l], V = up.V[l], T = up.T[l], Td = Math.Min(td, up.T[l]) });
                     lastAlt = gh;
                 }
             }
@@ -240,7 +241,7 @@ namespace P3DRealWeather
             else src.Add("clouds: no data");
 
             if (near.Count > 0) src.Add(Inv.F("nearest {0} {1:F0} nm", near[0].Key.Icao, near[0].Value));
-            src.Add(col == null ? "NO MODEL DATA" : col.Stale ? "model data STALE" : "GFS");
+            src.Add(col == null ? (up != null ? "NO GFS DATA - average winds aloft" : "NO MODEL DATA") : col.Stale ? "model data STALE" : "GFS");
             w.Source = string.Join(", ", src);
             return w;
         }

@@ -164,9 +164,12 @@ namespace P3DRealWeather
                     target = WxBuilder.Build(ac.Lat, ac.Lon, ac.GroundFt / Met.FtPerM, col, metar.Stations, set, ref cloudStation);
                     if (col == null && injected != null)
                     {
-                        // no model data here (e.g. internet down far over the ocean): hold the last weather instead of guessing
-                        if (!target.HasStationData) { target = injected.Clone(); target.GroundM = ac.GroundFt / Met.FtPerM; target.Source = "NO DATA - holding last weather"; }
-                        else target.Aloft = injected.Aloft.Select(l => l.Clone()).ToList();
+                        // no model data here: winds aloft are long-term means (if that table is missing, hold the last ones);
+                        // with no METAR either (e.g. far over the ocean) hold the last surface weather instead of guessing
+                        bool avg = target.Aloft.Count > 0;
+                        var aloft = avg ? target.Aloft : injected.Aloft.Select(l => l.Clone()).ToList();
+                        if (!target.HasStationData) { target = injected.Clone(); target.GroundM = ac.GroundFt / Met.FtPerM; target.Source = "NO DATA - holding last surface weather" + (avg ? ", average winds aloft" : ""); }
+                        target.Aloft = aloft;
                     }
                     if (safeMode) target.Wx.Clear();
                     if (!set.Enabled) state = "Disabled";

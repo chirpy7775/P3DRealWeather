@@ -202,9 +202,10 @@ namespace P3DRealWeather
                 // give the model download a moment so the first injection already has winds aloft
                 // P3D reports "position changed" before the new position arrives: give the data a few seconds
                 if ((DateTime.UtcNow - fSince).TotalSeconds < 4) return "Applying...";
-                if (!grid.HasCoverage(ac.Lat, ac.Lon) && (DateTime.UtcNow - fSince).TotalSeconds < 60)
+                // wait only while the download can work: after a failure (offline, HTTP 429) apply METAR + average winds aloft now
+                if (!grid.HasCoverage(ac.Lat, ac.Lon) && modelFails == 0 && (DateTime.UtcNow - fSince).TotalSeconds < 60)
                 {
-                    if (!modelBusy && modelFails == 0) nextModelUtc = DateTime.MinValue;   // after a failure (e.g. HTTP 429) keep the retry delay
+                    if (!modelBusy) nextModelUtc = DateTime.MinValue;
                     return "Downloading weather for this position...";
                 }
                 next = target.Clone();
